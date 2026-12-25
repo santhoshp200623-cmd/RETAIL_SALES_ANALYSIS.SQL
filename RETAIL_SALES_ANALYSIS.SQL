@@ -1,43 +1,55 @@
-CREATE DATABASE retail_project;
+-- ==========================================
+-- RETAIL SALES ANALYSIS - SQL PROJECT
+-- Author: Santhosh P
+-- ==========================================
+
 USE retail_project;
 
--- 2. Tables உருவாக்குதல் (Customers, Products, Orders)
-CREATE TABLE customers (
-    Customer_ID VARCHAR(10) PRIMARY KEY,
-    Customer_Name VARCHAR(50)
-);
+-- 1. Overall KPIs: Total Orders, Total Sales, and Total Profit
+SELECT 
+    COUNT(DISTINCT Order_ID) AS Total_Orders,
+    ROUND(SUM(Sales), 2) AS Total_Sales,
+    ROUND(SUM(Profit), 2) AS Total_Profit
+FROM orders;
 
-CREATE TABLE products (
-    Product_ID VARCHAR(10) PRIMARY KEY,
-    Product_Name VARCHAR(50),
-    Category VARCHAR(30)
-);
+-- 2. Category & Region-wise Performance (JOINS & GROUP BY)
+SELECT 
+    p.Category,
+    o.Region,
+    ROUND(SUM(o.Sales), 2) AS Total_Sales,
+    ROUND(SUM(o.Profit), 2) AS Total_Profit
+FROM orders o
+JOIN products p ON o.Product_ID = p.Product_ID
+GROUP BY p.Category, o.Region
+ORDER BY Total_Sales DESC;
 
-CREATE TABLE orders (
-    Order_ID VARCHAR(15) PRIMARY KEY,
-    Customer_ID VARCHAR(10),
-    Product_ID VARCHAR(10),
-    Region VARCHAR(20),
-    Sales DECIMAL(10,2),
-    Discount DECIMAL(4,2),
-    Profit DECIMAL(10,2),
-    FOREIGN KEY (Customer_ID) REFERENCES customers(Customer_ID),
-    FOREIGN KEY (Product_ID) REFERENCES products(Product_ID)
-);
+-- 3. Impact of Discounts on Profit (CASE Statement)
+SELECT 
+    p.Category,
+    CASE 
+        WHEN o.Discount = 0 THEN 'No Discount'
+        WHEN o.Discount <= 0.20 THEN 'Low Discount (1-20%)'
+        ELSE 'High Discount (>20%)'
+    END AS Discount_Tier,
+    COUNT(o.Order_ID) AS Order_Count,
+    ROUND(SUM(o.Sales), 2) AS Total_Sales,
+    ROUND(SUM(o.Profit), 2) AS Total_Profit
+FROM orders o
+JOIN products p ON o.Product_ID = p.Product_ID
+GROUP BY p.Category, Discount_Tier
+ORDER BY p.Category, Total_Profit DESC;
 
--- 3. மாதிரி தரவுகளை (Sample Data) உள்ளிடுதல்
-INSERT INTO customers VALUES 
-('C01', 'Arun Kumar'), ('C02', 'Priya S'), ('C03', 'Karthik R');
-
-INSERT INTO products VALUES 
-('P01', 'Office Chair', 'Furniture'),
-('P02', 'Study Table', 'Furniture'),
-('P03', 'Wireless Mouse', 'Technology'),
-('P04', 'Laptop Stand', 'Technology');
-
-INSERT INTO orders VALUES 
-('ORD101', 'C01', 'P01', 'South', 5000.00, 0.00, 1200.00),
-('ORD102', 'C02', 'P02', 'North', 8000.00, 0.30, -500.00),
-('ORD103', 'C03', 'P03', 'South', 1500.00, 0.10, 400.00),
-('ORD104', 'C01', 'P04', 'East', 2500.00, 0.00, 700.00),
-('ORD105', 'C02', 'P01', 'West', 5000.00, 0.25, -200.00);
+-- 4. Top 3 Best-Selling Products in Each Category (CTE & RANK)
+WITH Category_Product_Sales AS (
+    SELECT 
+        p.Category,
+        p.Product_Name,
+        ROUND(SUM(o.Sales), 2) AS Total_Sales,
+        RANK() OVER(PARTITION BY p.Category ORDER BY SUM(o.Sales) DESC) AS Sales_Rank
+    FROM orders o
+    JOIN products p ON o.Product_ID = p.Product_ID
+    GROUP BY p.Category, p.Product_Name
+)
+SELECT Category, Product_Name, Total_Sales, Sales_Rank
+FROM Category_Product_Sales
+WHERE Sales_Rank <= 3;
