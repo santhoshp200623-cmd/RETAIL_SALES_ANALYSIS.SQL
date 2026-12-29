@@ -1,6 +1,6 @@
 -- ==========================================
 -- RETAIL SALES ANALYSIS - SQL PROJECT
--- Author: Santhosh P
+-- Author: SANTHOSH P
 -- ==========================================
 
 USE retail_project;
